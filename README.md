@@ -873,7 +873,7 @@ container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity
     'biocontainers/fastqc:0.11.9--0' }"
 ```
 
-Since IRIDA Next Nextflow pipelines aim to follow [nf-core](https://nf-co.re/docs/usage/getting_started/configuration#docker-registries) standards, the default container registry should be set to the publicly available `quay.io` registry in the `nextflow.config` file using the `.registry` parameters. For example:
+Since IRIDA Next Nextflow pipelines aim to follow [nf-core](https://nf-co.re/docs/usage/getting_started/configuration#docker-registries) standards, the default container registry should be set to the publicly available `quay.io` registry in the `nextflow.config` file using the `docker.registry` configuration option. For example:
 
 ```
 docker.registry =  'quay.io'
@@ -883,66 +883,18 @@ For more information, see the [Nextflow containers][] documentation and the [nf-
 
 ### 6.2.2 Configuring Module Software with Private or Alternate Container Registries
 
-To configure a private or alternate container registry, the standard practice is to set the `.registry` option to point to the desired registry in the `nextflow.config` file. For example:
+To configure a private or alternate container registry, the standard practice is to set the `docker.registry` option to point to the desired registry in the `nextflow.config` file. Additionally, setting the `docker.overrideRegsitry` option means that all containers for a pipeline will be downloaded from the configured `docker.registry`. For example:
 
 ```
 docker.registry = 'container-registry.com'
+docker.registryOverride = true # Available as of Nextflow 25.10
 ```
 
-This setting automatically prefixes each container name with the specified registry URL. In the above example, `biocontainers/fastqc:0.11.9--0` is transformed into `container-registry.com/biocontainers/fastqc:0.11.9--0`, ensuring that the container is downloaded from `container-registry.com`.
+This setting automatically prefixes each container name with the specified registry URL. In the above example, `biocontainers/fastqc:0.11.9--0` is transformed into `container-registry.com/biocontainers/fastqc:0.11.9--0`, ensuring that the container is downloaded from `container-registry.com`. Including `registryOverride = true` means that `quay.io/biocontainers/fastqc:0.11.9--0` is transformed into `container-registry.com/biocontainers/fastqc:0.11.9--0`, ensuring that all containers for a pipeline are downloaded from `container-registry.com`.
 
-In IRIDA Next Nextflow pipelines, we have chosen to adhere to nf-core standards by designating `quay.io` as the default container registry. This setup ensures that containers, such as `biocontainers/fastqc:0.11.9--0`, are automatically referenced as `quay.io/biocontainers/fastqc:0.11.9--0`. While this configuration simplifies container management, it can be restrictive when the pipeline requires containers from multiple registries, such as both `quay.io` and `docker.io`, since only one default registry can be configured at a time. Introducing flexibility in sourcing containers from different registries becomes valuable in situations where specific containers are only available in certain registries, or where there are preferences or restrictions on registry use.
+You can see more information about these Nextflow configuration options in the [Nextflow docker configuration][nextflow-docker-config] documentation.
 
-To address this, we use `process.ext.override_configured_container_registry` to manage the selection of container registries dynamically by adding the following line to the `nextflow.config` file:
-
-**nextflow.config**
-
-```
-// Override the default Docker registry when required
-process.ext.override_configured_container_registry = true
-```
-
-This custom extension allows us to define configurations beyond the standard Nextflow syntax, tailored to the needs of specific processes in the workflow. When a process runs, the value of `process.ext.override_configured_container_registry` is accessed within the `container` directive as `task.ext.override_configured_container_registry`. The `task` context refers to the specific instance of a process execution, encompassing all relevant attributes and extensions for that instance. This setup ensures that any custom settings, such as overriding the default container registries, are correctly applied during the execution of the pipeline.
-
-#### 6.2.2.1 Example: Overriding Container Registries with the `container` Directive
-
-To specify an alternative registry for a process, include a conditional check with `task.ext.override_configured_container_registry` in the nested ternary operator of the `container` directive. For example:
-
-```
-container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-    'https://depot.galaxyproject.org/singularity/fastqc:0.11.9--0' :
-    task.ext.override_configured_container_registry != false ?
-    'docker.io/biocontainers/fastqc:v0.11.9_cv8' :
-    'biocontainers/fastqc:0.11.9--0' }"
-```
-
-In this example, setting the `task.ext.override_configured_container_registry` in the container directive ensures the default Docker registry (`quay.io`) is overridden, allowing the process to use the DockerHub container registry (`docker.io`) instead.
-
-By using `!= false` in the condition, we ensure that the process will follow the alternative registry path whenever `task.ext.override_configured_container_registry` is set to any value other than `false` (including `true` or `null`). This approach provides flexibility by allowing different registry configurations to be applied without needing explicit overrides for every scenario.
-
-#### 6.2.2.2 Managing Optional Container Registry Overrides
-
-To provide greater flexibility in managing the `process.ext.override_configured_container_registry` setting, users can create an optional configuration file separate from the `nextflow.config` to define whether an alternative container registry can be used in the pipeline. This file can then be included into the Nextflow pipeline by using the `-c` option on the commandline.
-
-For example, you can create a configuration file named `azure_configuration.config` to set both the default container registry (in this case the `docker.registry`) and the `process.ext.override_configured_container_registry` setting, which controls whether an alternative container registry can be specified in the Nextflow pipeline.
-
-**azure_configuration.config**
-
-```
-// Azure-specific private registry to pull containers from
-docker.registry = "private-registry.com"
-
-// Azure-specific configuration for overriding the default container registry
-process.ext.override_configured_container_registry = false
-```
-
-Include this configuration file in your pipeline with the following command:
-
-```
-nextflow run ... -c azure_configuration.config
-```
-
-This method allows for dynamic adjustment of container settings, enabling flexible selection of container registries tailored to various environments or specific requirements, such as those used in Azure.
+Previously (for Nextflow `<25.10`) the `docker.registryOverride` option was unavailable and we used a different method for overriding container registries in pipelines. You can find the [previous documentation here][previous-docker-registry-override].
 
 <a name="resource-requirements"></a>
 
@@ -1164,4 +1116,6 @@ specific language governing permissions and limitations under the License.
 [JSON Schema]: https://json-schema.org/
 [speciesabundance_output_schema]: https://github.com/phac-nml/speciesabundance/blob/dev/assets/schema_output.json
 [speciesabundance_output_json]: https://github.com/phac-nml/speciesabundance/blob/dev/tests/data/test_iridanext.output.json
+[nextflow-docker-config]: https://docs.seqera.io/nextflow/reference/config/docker
+[previous-docker-registry-override]: https://github.com/phac-nml/pipeline-standards/tree/78e965fd17a3a402850728218df1f50039b9b99c#622-configuring-module-software-with-private-or-alternate-container-registries
 
