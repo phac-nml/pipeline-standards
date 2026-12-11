@@ -63,8 +63,6 @@ A checklist that can be used by pipeline developers as an aid for integration of
   * [6.2. Local modules](#62-local-modules)
     + [6.2.1. Module software requirements](#621-module-software-requirements)
     + [6.2.2 Configuring Module Software with Private or Alternate Container Registries](#622-configuring-module-software-with-private-or-alternate-container-registries)
-      - [6.2.2.1 Example: Overriding Container Registries with the `container` Directive](#6221-example-overriding-container-registries-with-the-container-directive)
-      - [6.2.2.2 Managing Optional Container Registry Overrides](#6222-managing-optional-container-registry-overrides)
 - [7. Resource requirements](#7-resource-requirements)
   * [7.1. Process resource label](#71-process-resource-label)
     + [7.1.1. Accepted resource labels](#711-accepted-resource-labels)
